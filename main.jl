@@ -27,11 +27,19 @@ end;
 
 function loadImage(imageName::String, datasetFolder::String;
     datasetType::DataType=Float32, resolution::Int=128)
-    #
-    # Codigo a desarrollar
-    #
-end;
+    
+    # Construir ruta de la imagen
+    imagePath = abspath(joinpath(datasetFolder, imageName * ".tif"))
+    println("Cargando imagen desde: ", imagePath)
+    
+    # Verificar existencia del archivo
+    !isfile(imagePath) && return nothing
 
+    # Cargar y convertir imagen
+    return Array{datasetType}(
+        Gray.(imresize(load(imagePath), (resolution, resolution)))
+    )
+end;
 
 function convertImagesNCHW(imageVector::Vector{<:AbstractArray{<:Real,2}})
     imagesNCHW = Array{eltype(imageVector[1]), 4}(undef, length(imageVector), 1, size(imageVector[1],1), size(imageVector[1],2));
