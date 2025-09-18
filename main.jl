@@ -44,9 +44,11 @@ end;
 
 function loadImagesNCHW(datasetFolder::String;
     datasetType::DataType=Float32, resolution::Int=128)
-    #
-    # Codigo a desarrollar
-    #
+    names = fileNamesFolder(datasetFolder, "tif");
+    images =loadImage.(names, Ref(datasetFolder); datasetType=datasetType, resolution=resolution);
+    x = convertImagesNCHW(images);
+    return Array{datasetType}(x);
+    
 end;
 
 
@@ -56,11 +58,36 @@ showImage(imagesNCHW1::AbstractArray{<:Real,4}, imagesNCHW2::AbstractArray{<:Rea
 
 
 
-function loadMNISTDataset(datasetFolder::String; labels::AbstractArray{Int,1}=0:9, datasetType::DataType=Float32)
-    #
-    # Codigo a desarrollar
-    #
-end;
+function loadMNISTDataset(datasetFolder::String; labels::AbstractArray{Int,1}=0:9,
+                          datasetType::DataType=Float32)
+    data = load(joinpath(datasetFolder, "MNIST.jld2"))
+    train_imgs, train_labels = data["train_imgs"], data["train_labels"]
+    test_imgs,  test_labels  = data["test_imgs"],  data["test_labels"]
+
+    if -1 in labels
+        keep = setdiff(labels, [-1])
+        train_labels[.!in.(train_labels, Ref(keep))] .= -1
+        test_labels[.!in.(test_labels,  Ref(keep))]  .= -1
+    else
+        train_mask = in.(train_labels, Ref(labels))
+        test_mask  = in.(test_labels,  Ref(labels))
+        train_imgs   = train_imgs[train_mask]
+        train_labels = train_labels[train_mask]
+        test_imgs    = test_imgs[test_mask]
+        test_labels  = test_labels[test_mask]
+    end
+
+    train_X = convertImagesNCHW(train_imgs)
+    test_X  = convertImagesNCHW(test_imgs)
+
+    train_X = Array{datasetType}(train_X)
+    test_X  = Array{datasetType}(test_X)
+
+    return (train_X, train_labels, test_X, test_labels)
+end
+
+
+
 
 
 function intervalDiscreteVector(data::AbstractArray{<:Real,1})
