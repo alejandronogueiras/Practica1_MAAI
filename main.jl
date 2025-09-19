@@ -9,18 +9,54 @@ using JLD2
 using Images
 
 function fileNamesFolder(folderName::String, extension::String)
-    #
-    # Codigo a desarrollar
-    #
+    # Comprueba si la carpeta existe
+    if isdir(folderName)
+        files = readdir(folderName)
+        ext = uppercase(extension)
+        # Filtra solo los archivos cuya extensión coincide
+        fileNames = filter(f -> endswith(uppercase(f), ".$ext"), files)
+        # Separa cada nombre y se queda solo con la raíz
+        fileRoots = first.(splitext.(fileNames))
+        return fileRoots
+    else
+        # Devuelve un vector vacío 
+        return String[]
+    end;
 end;
 
 
 
 function loadDataset(datasetName::String, datasetFolder::String;
     datasetType::DataType=Float32)
-    #
-    # Codigo a desarrollar
-    #
+    
+    # Construye la ruta absoluta del dataset 
+    datasetpath = abspath(joinpath(datasetFolder, datasetName * ".tsv"))
+
+    if isfile(datasetpath)
+        # Lee el archivo delimitado por tabuladores 
+        data = readdlm(datasetpath, '\t', Any, '\n')
+        # Cabecera/ Primera fila del dataset
+        headers = data[1, :]
+        # Guarda el índice de la columna target
+        tcol = findfirst(x -> x == "target", headers)
+
+        # Filas sin contar la cabecera
+        rows = 2:size(data, 1)
+        # Columnas sin contar target
+        inputCols = setdiff(1:size(data, 2), tcol)
+
+        # Entradas y Salidas
+        X = data[rows, inputCols]
+        y = data[rows, tcol]
+
+        # Conversión de tipos
+        X = datasetType.(X)
+        y = y .== 1
+
+        return (X, y)
+    else
+        return nothing
+    end
 end;
 
 
