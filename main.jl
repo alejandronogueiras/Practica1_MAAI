@@ -1,45 +1,159 @@
+
 # ----------------------------------------------------------------------------------------------
-# ------------------------------------- Ejercicio 2 --------------------------------------------
+# ------------------------------------- Ejercicio 1 --------------------------------------------
 # ----------------------------------------------------------------------------------------------
 
-using Flux
+import FileIO.load
+using DelimitedFiles
+using JLD2
+using Images
 
-indexOutputLayer(ann::Chain) = length(ann) - (ann[end]==softmax);
-
-function newClassCascadeNetwork(numInputs::Int, numOutputs::Int)
-    #
-    # Codigo a desarrollar
-    #
-end;
-
-function addClassCascadeNeuron(previousANN::Chain; transferFunction::Function=σ)
-    #
-    # Codigo a desarrollar
-    #
-end;
-
-function trainClassANN!(ann::Chain, trainingDataset::Tuple{AbstractArray{<:Real,2}, AbstractArray{Bool,2}}, trainOnly2LastLayers::Bool;
-    maxEpochs::Int=1000, minLoss::Real=0.0, learningRate::Real=0.001, minLossChange::Real=1e-7, lossChangeWindowSize::Int=5)
-    #
-    # Codigo a desarrollar
-    #
+function fileNamesFolder(folderName::String, extension::String)
+    if isdir(folderName)
+        files = readdir(folderName)
+        ext = uppercase(extension)
+        fileNames = filter(f -> endswith(uppercase(f), ".$ext"), files)
+        fileRoots = first.(splitext.(fileNames))
+        return fileRoots
+    else
+        return String[]
+    end;
 end;
 
 
-function trainClassCascadeANN(maxNumNeurons::Int,
-    trainingDataset::Tuple{AbstractArray{<:Real,2}, AbstractArray{Bool,2}};
-    transferFunction::Function=σ,
-    maxEpochs::Int=1000, minLoss::Real=0.0, learningRate::Real=0.001, minLossChange::Real=1e-7, lossChangeWindowSize::Int=5)
-    #
-    # Codigo a desarrollar
-    #
+
+function loadDataset(datasetName::String, datasetFolder::String;
+    datasetType::DataType=Float32)
+    
+    datasetpath = abspath(joinpath(datasetFolder, datasetName * ".tsv"))
+
+    if isfile(datasetpath)
+        data = readdlm(datasetpath, '\t', Any, '\n')
+        headers = data[1, :]
+        tcol = findfirst(x -> x == "target", headers)
+
+        rows = 2:size(data, 1)
+        inputCols = setdiff(1:size(data, 2), tcol)
+
+        X = data[rows, inputCols]
+        y = data[rows, tcol]
+
+        X = datasetType.(X)
+        y = y .== 1
+
+        return (X, y)
+    else
+        return nothing
+    end
 end;
 
-function trainClassCascadeANN(maxNumNeurons::Int,
-    trainingDataset::  Tuple{AbstractArray{<:Real,2}, AbstractArray{Bool,1}};
-    transferFunction::Function=σ,
-    maxEpochs::Int=100, minLoss::Real=0.0, learningRate::Real=0.01, minLossChange::Real=1e-7, lossChangeWindowSize::Int=5)
-    #
-    # Codigo a desarrollar
-    #
+
+
+function loadImage(imageName::String, datasetFolder::String;
+    datasetType::DataType=Float32, resolution::Int=128)
+    
+    imagePath = abspath(joinpath(datasetFolder, imageName * ".tif"))
+    println("Cargando imagen desde: ", imagePath)
+    
+    !isfile(imagePath) && return nothing
+
+    return Array{datasetType}(
+        Gray.(imresize(load(imagePath), (resolution, resolution)))
+    )
+end;
+
+
+function convertImagesNCHW(imageVector::Vector{<:AbstractArray{<:Real,2}})
+    imagesNCHW = Array{eltype(imageVector[1]), 4}(undef, length(imageVector), 1, size(imageVector[1],1), size(imageVector[1],2));
+    for numImage in Base.OneTo(length(imageVector))
+        imagesNCHW[numImage,1,:,:] .= imageVector[numImage];
+    end;
+    return imagesNCHW;
+end;
+
+
+function loadImagesNCHW(folder::String; datasetType::DataType=Float32, resolution::Int=128)
+    nombres   = fileNamesFolder(folder, "tif")  
+    imagenes  = [img for n in nombres for img in (loadImage(n, folder; 
+                                        datasetType=datasetType, 
+                                        resolution=resolution),) if img !== nothing]
+    return convertImagesNCHW(imagenes) 
+end
+
+
+
+
+showImage(image      ::AbstractArray{<:Real,2}                                      ) = display(Gray.(image));
+showImage(imagesNCHW ::AbstractArray{<:Real,4}                                      ) = display(Gray.(     hcat([imagesNCHW[ i,1,:,:] for i in 1:size(imagesNCHW ,1)]...)));
+showImage(imagesNCHW1::AbstractArray{<:Real,4}, imagesNCHW2::AbstractArray{<:Real,4}) = display(Gray.(vcat(hcat([imagesNCHW1[i,1,:,:] for i in 1:size(imagesNCHW1,1)]...), hcat([imagesNCHW2[i,1,:,:] for i in 1:size(imagesNCHW2,1)]...))));
+
+
+
+function loadMNISTDataset(folder::String; labels::AbstractArray{Int,1}=0:9, datasetType::DataType=Float32)
+    ruta = abspath(joinpath(folder, "MNIST.jld2")); isfile(ruta) || return nothing
+    d = JLD2.load(ruta)
+
+    imgs_train, y_train = d["train_imgs"], Vector{Int}(d["train_labels"])
+    imgs_test,  y_test  = d["test_imgs"],  Vector{Int}(d["test_labels"])
+
+    con_resto = any(==( -1), labels)                
+    etiquetas = setdiff(collect(labels), [-1])       
+    mapa      = Dict(e => e for e in etiquetas)     
+
+    procesar = function(imgs, ys)
+        ys_mapeadas = con_resto ? map(y -> get(mapa, y, -1), ys) : ys
+        mascara     = con_resto ? trues(length(ys_mapeadas)) : in.(ys_mapeadas, [labels])
+        indices     = findall(mascara)
+        imagenes_tipadas = [datasetType.(im) for im in imgs[indices]]
+        X = convertImagesNCHW(imagenes_tipadas)
+        return X, ys_mapeadas[indices]
+    end
+
+    Xtr, ytr = procesar(imgs_train, y_train)
+    Xte, yte = procesar(imgs_test,  y_test)
+    return Xtr, ytr, Xte, yte
+end
+
+
+
+function intervalDiscreteVector(data::AbstractArray{<:Real,1})
+    # Ordenar los datos
+    uniqueData = sort(unique(data));
+    # Obtener diferencias entre elementos consecutivos
+    differences = sort(diff(uniqueData));
+    # Tomar la diferencia menor
+    minDifference = differences[1];
+    # Si todas las diferencias son multiplos exactos (valores enteros) de esa diferencia, entonces es un vector de valores discretos
+    isInteger(x::Float64, tol::Float64) = abs(round(x)-x) < tol
+    return all(isInteger.(differences./minDifference, 1e-3)) ? minDifference : 0.
+end
+
+
+function cyclicalEncoding(data::AbstractArray{<:Real,1})
+    min = minimum(data)
+    max = maximum(data)
+    m = intervalDiscreteVector(data)
+    rad = 2π.*(data .-min) ./ (max - min + m)
+    senos = sin.(rad)
+    cosenos = cos.(rad)
+    return (senos,cosenos)
+end;
+
+
+
+function loadStreamLearningDataset(datasetFolder::String; datasetType::DataType=Float32)
+    data = readdlm(joinpath(datasetFolder, "elec2_data.dat"))
+    labels = readdlm(joinpath(datasetFolder, "elec2_label.dat"))
+
+    targets = vec(labels .== "UP")
+
+    data = data[:, setdiff(1:size(data,2), [1,4])]
+    day = data[:, 1]
+    senos, cosenos = cyclicalEncoding(day)
+    resto = data[:, 2:end]
+    inputs = hcat(senos,cosenos,resto)
+    inputs = datasetType.(inputs)
+    
+    return (inputs, targets)
+
 end;
