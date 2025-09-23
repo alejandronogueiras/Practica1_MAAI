@@ -9,27 +9,57 @@ using JLD2
 using Images
 
 function fileNamesFolder(folderName::String, extension::String)
-    #
-    # Codigo a desarrollar
-    #
+    if isdir(folderName)
+        files = readdir(folderName)
+        ext = uppercase(extension)
+        fileNames = filter(f -> endswith(uppercase(f), ".$ext"), files)
+        fileRoots = first.(splitext.(fileNames))
+        return fileRoots
+    else
+        return String[]
+    end;
 end;
 
 
 
 function loadDataset(datasetName::String, datasetFolder::String;
     datasetType::DataType=Float32)
-    #
-    # Codigo a desarrollar
-    #
+    
+    datasetpath = abspath(joinpath(datasetFolder, datasetName * ".tsv"))
+
+    if isfile(datasetpath)
+        data = readdlm(datasetpath, '\t', Any, '\n')
+        headers = data[1, :]
+        tcol = findfirst(x -> x == "target", headers)
+
+        rows = 2:size(data, 1)
+        inputCols = setdiff(1:size(data, 2), tcol)
+
+        X = data[rows, inputCols]
+        y = data[rows, tcol]
+
+        X = datasetType.(X)
+        y = y .== 1
+
+        return (X, y)
+    else
+        return nothing
+    end
 end;
 
 
 
 function loadImage(imageName::String, datasetFolder::String;
     datasetType::DataType=Float32, resolution::Int=128)
-    #
-    # Codigo a desarrollar
-    #
+    
+    imagePath = abspath(joinpath(datasetFolder, imageName * ".tif"))
+    println("Cargando imagen desde: ", imagePath)
+    
+    !isfile(imagePath) && return nothing
+
+    return Array{datasetType}(
+        Gray.(imresize(load(imagePath), (resolution, resolution)))
+    )
 end;
 
 
@@ -42,14 +72,15 @@ function convertImagesNCHW(imageVector::Vector{<:AbstractArray{<:Real,2}})
 end;
 
 
-function loadImagesNCHW(datasetFolder::String;
-    datasetType::DataType=Float32, resolution::Int=128)
-    names = fileNamesFolder(datasetFolder, "tif");
-    images =loadImage.(names, Ref(datasetFolder); datasetType=datasetType, resolution=resolution);
-    x = convertImagesNCHW(images);
-    return Array{datasetType}(x);
-    
-end;
+function loadImagesNCHW(folder::String; datasetType::DataType=Float32, resolution::Int=128)
+    nombres   = fileNamesFolder(folder, "tif")  
+    imagenes  = [img for n in nombres for img in (loadImage(n, folder; 
+                                        datasetType=datasetType, 
+                                        resolution=resolution),) if img !== nothing]
+    return convertImagesNCHW(imagenes) 
+end
+
+
 
 
 showImage(image      ::AbstractArray{<:Real,2}                                      ) = display(Gray.(image));
@@ -58,35 +89,30 @@ showImage(imagesNCHW1::AbstractArray{<:Real,4}, imagesNCHW2::AbstractArray{<:Rea
 
 
 
-function loadMNISTDataset(datasetFolder::String; labels::AbstractArray{Int,1}=0:9,
-                          datasetType::DataType=Float32)
-    data = load(joinpath(datasetFolder, "MNIST.jld2"))
-    train_imgs, train_labels = data["train_imgs"], data["train_labels"]
-    test_imgs,  test_labels  = data["test_imgs"],  data["test_labels"]
+function loadMNISTDataset(folder::String; labels::AbstractArray{Int,1}=0:9, datasetType::DataType=Float32)
+    ruta = abspath(joinpath(folder, "MNIST.jld2")); isfile(ruta) || return nothing
+    d = JLD2.load(ruta)
 
-    if -1 in labels
-        keep = setdiff(labels, [-1])
-        train_labels[.!in.(train_labels, Ref(keep))] .= -1
-        test_labels[.!in.(test_labels,  Ref(keep))]  .= -1
-    else
-        train_mask = in.(train_labels, Ref(labels))
-        test_mask  = in.(test_labels,  Ref(labels))
-        train_imgs   = train_imgs[train_mask]
-        train_labels = train_labels[train_mask]
-        test_imgs    = test_imgs[test_mask]
-        test_labels  = test_labels[test_mask]
+    imgs_train, y_train = d["train_imgs"], Vector{Int}(d["train_labels"])
+    imgs_test,  y_test  = d["test_imgs"],  Vector{Int}(d["test_labels"])
+
+    con_resto = any(==( -1), labels)                
+    etiquetas = setdiff(collect(labels), [-1])       
+    mapa      = Dict(e => e for e in etiquetas)     
+
+    procesar = function(imgs, ys)
+        ys_mapeadas = con_resto ? map(y -> get(mapa, y, -1), ys) : ys
+        mascara     = con_resto ? trues(length(ys_mapeadas)) : in.(ys_mapeadas, [labels])
+        indices     = findall(mascara)
+        imagenes_tipadas = [datasetType.(im) for im in imgs[indices]]
+        X = convertImagesNCHW(imagenes_tipadas)
+        return X, ys_mapeadas[indices]
     end
 
-    train_X = convertImagesNCHW(train_imgs)
-    test_X  = convertImagesNCHW(test_imgs)
-
-    train_X = Array{datasetType}(train_X)
-    test_X  = Array{datasetType}(test_X)
-
-    return (train_X, train_labels, test_X, test_labels)
+    Xtr, ytr = procesar(imgs_train, y_train)
+    Xte, yte = procesar(imgs_test,  y_test)
+    return Xtr, ytr, Xte, yte
 end
-
-
 
 
 
@@ -104,15 +130,30 @@ end
 
 
 function cyclicalEncoding(data::AbstractArray{<:Real,1})
-    #
-    # Codigo a desarrollar
-    #
+    min = minimum(data)
+    max = maximum(data)
+    m = intervalDiscreteVector(data)
+    rad = 2π.*(data .-min) ./ (max - min + m)
+    senos = sin.(rad)
+    cosenos = cos.(rad)
+    return (senos,cosenos)
 end;
 
 
 
 function loadStreamLearningDataset(datasetFolder::String; datasetType::DataType=Float32)
-    #
-    # Codigo a desarrollar
-    #
+    data = readdlm(joinpath(datasetFolder, "elec2_data.dat"))
+    labels = readdlm(joinpath(datasetFolder, "elec2_label.dat"))
+
+    targets = vec(labels .== "UP")
+
+    data = data[:, setdiff(1:size(data,2), [1,4])]
+    day = data[:, 1]
+    senos, cosenos = cyclicalEncoding(day)
+    resto = data[:, 2:end]
+    inputs = hcat(senos,cosenos,resto)
+    inputs = datasetType.(inputs)
+    
+    return (inputs, targets)
+
 end;
