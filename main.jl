@@ -182,9 +182,31 @@ end;
 
 function trainClassANN!(ann::Chain, trainingDataset::Tuple{AbstractArray{<:Real,2}, AbstractArray{Bool,2}}, trainOnly2LastLayers::Bool;
     maxEpochs::Int=1000, minLoss::Real=0.0, learningRate::Real=0.001, minLossChange::Real=1e-7, lossChangeWindowSize::Int=5)
-    #
-    # Codigo a desarrollar
-    #
+    X, y = trainingDataset
+
+    # loss function
+    loss(x, y) = Flux.Losses.logitcrossentropy(ann(x), y)
+
+    # optimizer
+    opt = Flux.setup(Adam(learningRate), ann)
+
+    # freeze layers if only the last two layers are training
+    if trainOnly2LastLayers
+        Flux.freeze!(opt_state.layers[1:(indexOutputLayer(ann)-2)])
+    end
+
+    # loss vector
+    trainingLoss = Float32[]
+
+    # initial loss
+    push!(trainingLoss, Float32(loss(X, y)))
+
+    # training loop
+    for epoch in 1:maxEpochs
+        #train step 
+        grads = Flux.gradient(ann) do m
+            loss(X, y)
+        end
 end;
 
 
