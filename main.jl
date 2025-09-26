@@ -182,6 +182,7 @@ end;
 
 function trainClassANN!(ann::Chain, trainingDataset::Tuple{AbstractArray{<:Real,2}, AbstractArray{Bool,2}}, trainOnly2LastLayers::Bool;
     maxEpochs::Int=1000, minLoss::Real=0.0, learningRate::Real=0.001, minLossChange::Real=1e-7, lossChangeWindowSize::Int=5)
+    
     X, y = trainingDataset
 
     # loss function
@@ -207,6 +208,27 @@ function trainClassANN!(ann::Chain, trainingDataset::Tuple{AbstractArray{<:Real,
         grads = Flux.gradient(ann) do m
             loss(X, y)
         end
+        Flux.update!(opt, ann, grads[1])
+
+        # compute and save actual loss
+        current_loss = Float32(loss(X, y))
+        push!(trainingLoss, current_loss)
+
+        # stop criteria
+        if current_loss <= minLoss
+            break
+        end
+
+        if length(trainingLoss) > lossChangeWindowSize
+            lossWindow = trainingLoss[end-lossChangeWindowSize+1:end]
+            minLoss, maxLoss = extrema(lossWindow)
+            ratio = (maxLoss - minLoss) / minLoss
+            if ratio < minLossChange
+                break
+            end
+        end
+    end
+    return trainingLoss
 end;
 
 
