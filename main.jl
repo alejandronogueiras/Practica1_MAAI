@@ -298,3 +298,97 @@ function trainClassCascadeANN(maxNumNeurons::Int,
                                 lossChangeWindowSize = lossChangeWindowSize)
 end;
 
+
+# ----------------------------------------------------------------------------------------------
+# ------------------------------------- Ejercicio 3 --------------------------------------------
+# ----------------------------------------------------------------------------------------------
+
+using Random
+
+HopfieldNet = Array{Float32,2}
+
+function trainHopfield(trainingSet::AbstractArray{<:Real,2})
+    #
+    # Codigo a desarrollar
+    #
+end;
+function trainHopfield(trainingSet::AbstractArray{<:Bool,2})
+    #
+    # Codigo a desarrollar
+    #
+end;
+function trainHopfield(trainingSetNCHW::AbstractArray{<:Bool,4})
+    #
+    # Codigo a desarrollar
+    #
+end;
+
+function stepHopfield(ann::HopfieldNet, S::AbstractArray{<:Real,1})
+    #
+    # Codigo a desarrollar
+    #
+end;
+function stepHopfield(ann::HopfieldNet, S::AbstractArray{<:Bool,1})
+    #
+    # Codigo a desarrollar
+    #
+end;
+
+
+function runHopfield(ann::HopfieldNet, S::AbstractArray{<:Real,1})
+    prev_S = nothing;
+    prev_prev_S = nothing;
+    while S!=prev_S && S!=prev_prev_S
+        prev_prev_S = prev_S;
+        prev_S = S;
+        S = stepHopfield(ann, S);
+    end;
+    return S
+end;
+function runHopfield(ann::HopfieldNet, dataset::AbstractArray{<:Real,2})
+    outputs = copy(dataset);
+    for i in 1:size(dataset,1)
+        outputs[i,:] .= runHopfield(ann, view(dataset, i, :));
+    end;
+    return outputs;
+end;
+function runHopfield(ann::HopfieldNet, datasetNCHW::AbstractArray{<:Real,4})
+    outputs = runHopfield(ann, reshape(datasetNCHW, size(datasetNCHW,1), size(datasetNCHW,3)*size(datasetNCHW,4)));
+    return reshape(outputs, size(datasetNCHW,1), 1, size(datasetNCHW,3), size(datasetNCHW,4));
+end;
+
+function addNoise(datasetNCHW::AbstractArray{<:Bool,4}, ratioNoise::Real)
+    #
+    # Codigo a desarrollar
+    #
+end;
+
+function cropImages(datasetNCHW::AbstractArray{<:Bool,4}, ratioCrop::Real)
+    #
+    # Codigo a desarrollar
+    #
+end;
+
+function randomImages(numImages::Int, resolution::Int)
+    #
+    # Codigo a desarrollar
+    #
+end;
+
+function averageMNISTImages(imageArray::AbstractArray{<:Real,4}, labelArray::AbstractArray{Int,1})
+    #
+    # Codigo a desarrollar
+    #
+end;
+
+function classifyMNISTImages(imageArray::AbstractArray{<:Bool,4}, templateInputs::AbstractArray{<:Bool,4}, templateLabels::AbstractArray{Int,1})
+    #
+    # Codigo a desarrollar
+    #
+end;
+
+function calculateMNISTAccuracies(datasetFolder::String, labels::AbstractArray{Int,1}, threshold::Real)
+    #
+    # Codigo a desarrollar
+    #
+end;
