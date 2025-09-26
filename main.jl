@@ -168,11 +168,13 @@ using Flux
 
 indexOutputLayer(ann::Chain) = length(ann) - (ann[end]==softmax);
 
+# Crea una red de clasificación sin capas ocultas (binaria con σ o multiclase con softmax)
 function newClassCascadeNetwork(numInputs::Int, numOutputs::Int)
-    #
-    # Codigo a desarrollar
-    #
-end;
+    (numInputs > 0 && numOutputs > 0) || throw(ArgumentError("numInputs y numOutputs deben ser > 0"))
+    final_act = numOutputs == 1 ? σ : softmax      # activación final según binaria/multiclase
+    return Chain(Dense(numInputs, numOutputs, identity), final_act)
+end
+
 
 function addClassCascadeNeuron(previousANN::Chain; transferFunction::Function=σ)
     #
