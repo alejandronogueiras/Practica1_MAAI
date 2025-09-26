@@ -231,21 +231,68 @@ function trainClassANN!(ann::Chain, trainingDataset::Tuple{AbstractArray{<:Real,
     return trainingLoss
 end;
 
-
 function trainClassCascadeANN(maxNumNeurons::Int,
     trainingDataset::Tuple{AbstractArray{<:Real,2}, AbstractArray{Bool,2}};
     transferFunction::Function=σ,
     maxEpochs::Int=1000, minLoss::Real=0.0, learningRate::Real=0.001, minLossChange::Real=1e-7, lossChangeWindowSize::Int=5)
-    #
-    # Codigo a desarrollar
-    #
+    
+    inputs, targets = trainingDataset
+
+    # Transposición del dataset
+    inputs = transpose(inputs)
+    targets = transpose(targets)
+
+    # Conversión de los datos de entrada a float32
+    inputs = Float32.(inputs)
+
+    # Reconstrucción del Dataset
+    trainingDataset = inputs, targets
+
+    # Creación de RNA sin capas ocultas
+    ann = newClassCascadeNetwork(size(inputs, 2), size(targets, 2))
+
+    # Entrenamiento y guardado del vector de loss primera red
+    global_losses = Vector{Float32}()
+    train_1 = trainClassANN!(ann,trainingDataset, false)
+    append!(global_losses, Float32.(train_1))
+
+    # Bucle para ir añadiendo neuronas y entrenando la red
+    for _ in 1:maxNumNeurons
+        ann =  addClassCascadeNeuron(ann; transferFunction = transferFunction)
+        hidden_layers = max(0, indexOutputLayer(ann) - 1)
+        # Condición para congelar todas menos las dos últimas capas
+        if hidden_layers > 1
+            train_freeze = trainClassANN!(ann,trainingDataset,true) 
+            # Condición para no añadir dos veces el último valor de los (anterior entreno, y primero del nuevo)
+            if length(train_freeze) >= 2
+                append!(global_losses, Float32.(train_freeze[2:end]))
+            end
+        end
+
+        # Entreno final de toda la RNA
+        train_full = trainClassANN!(ann,trainingDataset,false)
+        if length(train_full) >= 2
+            append!(global_losses, Float32.(train_full[2:end]))
+        end
+    end
+    return ann, global_losses
 end;
 
 function trainClassCascadeANN(maxNumNeurons::Int,
     trainingDataset::  Tuple{AbstractArray{<:Real,2}, AbstractArray{Bool,1}};
     transferFunction::Function=σ,
     maxEpochs::Int=100, minLoss::Real=0.0, learningRate::Real=0.01, minLossChange::Real=1e-7, lossChangeWindowSize::Int=5)
-    #
-    # Codigo a desarrollar
-    #
+
+    inputs, targets = trainingDataset
+    # Conversión de vector unidimensional de targets en una matriz
+    targets2D = reshape(targets, : , 1)
+    
+    return trainClassCascadeANN(maxNumNeurons, (inputs,targets2D);
+                                transferFunction = transferFunction, 
+                                maxEpochs = maxEpochs,
+                                minLoss = minLoss,
+                                learningRate = learningRate,
+                                minLossChange = minLossChange,
+                                lossChangeWindowSize = lossChangeWindowSize)
 end;
+
