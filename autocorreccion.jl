@@ -98,7 +98,6 @@ seed!(1); @assert(isapprox(rand(), 0.07336635446929285))
 inputs, targets = loadDataset("sonar", datasetFolder; datasetType=Float32);
 
 
-
 seed!(1); ann = newClassCascadeNetwork(size(inputs,2), 3)
 @assert(length(ann)==2)
 @assert(size(ann[1].weight)==(3,60))

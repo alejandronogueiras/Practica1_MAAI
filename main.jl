@@ -175,9 +175,14 @@ indexOutputLayer(ann::Chain) = length(ann) - (ann[end]==softmax);
 # Crea una red de clasificación sin capas ocultas (binaria con σ o multiclase con softmax)
 function newClassCascadeNetwork(numInputs::Int, numOutputs::Int)
     (numInputs > 0 && numOutputs > 0) || throw(ArgumentError("numInputs y numOutputs deben ser > 0"))
-    final_act = numOutputs == 1 ? σ : softmax      # activación final según binaria/multiclase
-    return Chain(Dense(numInputs, numOutputs, identity), final_act)
+
+    if numOutputs == 1
+        return Chain(Dense(numInputs, 1, σ))
+    else
+        return Chain(Dense(numInputs, numOutputs, identity), softmax)
+    end
 end
+
 
 
 function addClassCascadeNeuron(previousANN::Chain; transferFunction::Function=σ)
@@ -221,7 +226,7 @@ function trainClassANN!(ann::Chain, trainingDataset::Tuple{AbstractArray{<:Real,
 
     # freeze layers if only the last two layers are training
     if trainOnly2LastLayers
-        Flux.freeze!(opt_state.layers[1:(indexOutputLayer(ann)-2)])
+        Flux.freeze!(opt.layers[1:(indexOutputLayer(ann)-2)])
     end
 
     # loss vector
