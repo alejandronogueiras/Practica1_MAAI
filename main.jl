@@ -145,7 +145,11 @@ function loadStreamLearningDataset(datasetFolder::String; datasetType::DataType=
     data = readdlm(joinpath(datasetFolder, "elec2_data.dat"))
     labels = readdlm(joinpath(datasetFolder, "elec2_label.dat"))
 
-    targets = vec(labels .== "UP")
+    if eltype(labels) <: AbstractString 
+        targets = vec(labels.== "UP")
+    else
+        targets = vec(Bool.(labels))
+    end
 
     data = data[:, setdiff(1:size(data,2), [1,4])]
     day = data[:, 1]
@@ -177,10 +181,32 @@ end
 
 
 function addClassCascadeNeuron(previousANN::Chain; transferFunction::Function=σ)
-    #
-    # Codigo a desarrollar
-    #
-end;
+    OutLayer = previousANN[indexOutputLayer(previousANN)]
+    PrevLayers = previousANN[1:(indexOutputLayer(previousANN)-1)]
+
+    nInputs  = size(OutLayer.weight, 2)
+    nOutputs = size(OutLayer.weight, 1)
+
+    ann = Chain(
+        PrevLayers...,
+        SkipConnection(Dense(nInputs, 1, transferFunction),
+                       (mx, x) -> vcat(x, mx)),
+        Dense(nInputs + 1, nOutputs, OutLayer.σ)
+    )
+
+    NewOutLayer = ann[end]
+    NewWeights = zeros(Float32, nOutputs, nInputs + 1)
+    NewWeights[:, 1:nInputs] .= OutLayer.weight
+
+    NewOutLayer.weight .= NewWeights
+    NewOutLayer.bias   .= OutLayer.bias
+
+    return ann
+end
+
+
+
+
 
 function trainClassANN!(ann::Chain, trainingDataset::Tuple{AbstractArray{<:Real,2}, AbstractArray{Bool,2}}, trainOnly2LastLayers::Bool;
     maxEpochs::Int=1000, minLoss::Real=0.0, learningRate::Real=0.001, minLossChange::Real=1e-7, lossChangeWindowSize::Int=5)
