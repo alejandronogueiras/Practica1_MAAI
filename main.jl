@@ -324,9 +324,14 @@ function trainHopfield(trainingSetNCHW::AbstractArray{<:Bool,4})
 end;
 
 function stepHopfield(ann::HopfieldNet, S::AbstractArray{<:Real,1})
-    #
-    # Codigo a desarrollar
-    #
+    
+    # convert to float32
+    S = Float32.(S)
+
+    # multiply the weights matrix by the input vector
+    new_ann = ann * S
+
+    
 end;
 function stepHopfield(ann::HopfieldNet, S::AbstractArray{<:Bool,1})
     #
