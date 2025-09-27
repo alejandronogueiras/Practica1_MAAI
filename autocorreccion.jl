@@ -197,3 +197,76 @@ seed!(1); ann, trainingLosses = trainClassCascadeANN(4, (inputs, targets);
 @assert(all(isapprox.(ann.layers[3].layers.bias, [-0.028381256])));
 @assert(all(isapprox.(ann.layers[4].layers.bias, [-0.018296173])));
 @assert(all(isapprox.(ann.layers[5].bias,        [0.042160995])));
+
+# ----------------------------------------------------------------------------------------------
+# ------------------------------------- Ejercicio 3 --------------------------------------------
+# ----------------------------------------------------------------------------------------------
+
+
+# Establecemos la semilla para que los resultados sean siempre los mismos
+using Random: seed!
+# Comprobamos que la generación de números aleatorios es la esperada:
+seed!(1); @assert(isapprox(rand(), 0.07336635446929285))
+#  Si fallase aquí, seguramente dara error al comprobar los resultados de la ejecución de la siguiente función porque depende de la generación de números aleatorios
+
+
+seed!(1); ann = trainHopfield(rand([-1,1],4,4));
+@assert(eltype(ann) == Float32);
+@assert(ann == Float32[0.0  0.5  0.0  1.0; 0.5  0.0  0.5  0.5; 0.0  0.5  0.0  0.0; 1.0  0.5  0.0  0.0]);
+
+seed!(1); ann = trainHopfield(randn(4,4).>=0);
+@assert(eltype(ann) == Float32);
+@assert(ann == Float32[0.0  0.0  -1.0  0.0; 0.0  0.0  0.0  0.0; -1.0  0.0  0.0  0.0; 0.0  0.0  0.0  0.0]);
+
+imagesNCHW = loadImagesNCHW(imageFolder; datasetType=Float64, resolution=2)
+ann = trainHopfield(imagesNCHW.>=0.5);
+@assert(eltype(ann) == Float32);
+@assert(ann == Float32[0.0  -0.5   0.0  -0.5; -0.5   0.0  -0.5   0.0;  0.0  -0.5   0.0   0.5; -0.5   0.0   0.5   0.0]);
+
+
+seed!(1); S = stepHopfield(ann, rand([-1,1],4))
+@assert(eltype(S) == Float32);
+@assert(S == Float32[0, 0, 1, 1]);
+
+seed!(1); S = stepHopfield(ann, randn(4).>=0)
+@assert(eltype(S) == Bool);
+@assert(S == Bool[0, 1, 1, 1]);
+
+
+imagesNCHW = loadImagesNCHW(imageFolder; datasetType=Float64, resolution=8).>=0.5;
+
+seed!(1); newImagesNCHW = addNoise(imagesNCHW, 0.5);
+@assert(eltype(newImagesNCHW)==eltype(imagesNCHW))
+@assert(size(newImagesNCHW)==size(imagesNCHW))
+@assert(0.45 <= mean(newImagesNCHW .== imagesNCHW) <= 0.55)
+
+newImagesNCHW = cropImages(imagesNCHW, 0.25);
+@assert(eltype(newImagesNCHW)==eltype(imagesNCHW))
+@assert(size(newImagesNCHW)==size(imagesNCHW))
+@assert(!any(newImagesNCHW[:,:,:,7:8]))
+
+seed!(1); newImagesNCHW = randomImages(10, 32);
+@assert(size(newImagesNCHW)==(10,1,32,32))
+@assert(eltype(newImagesNCHW)==Bool)
+@assert(0.45 <= mean(newImagesNCHW) <= 0.55)
+
+
+
+
+MNISTDataset = loadMNISTDataset(datasetFolder; labels=[2,8], datasetType=Float32);
+
+templateInputs, templateLabels = averageMNISTImages(MNISTDataset[1], MNISTDataset[2]);
+@assert(size(templateInputs)==(2,1,28,28))
+@assert(eltype(templateInputs)==Float32)
+@assert(length(templateLabels)==2)
+@assert(unique(templateLabels)==[2,8])
+@assert(eltype(templateLabels)<:Integer)
+
+outputLabels = classifyMNISTImages(templateInputs[[2,1],:,:,:].>=0.5, templateInputs.>=0.5, templateLabels);
+@assert(eltype(outputLabels)<:Integer)
+@assert(       outputLabels==[8,2])
+
+trainingAccuracy, testAccuracy = calculateMNISTAccuracies(datasetFolder, [8,2], 0.5);
+@assert(isapprox(trainingAccuracy, 0.8861038191210094));
+@assert(isapprox(testAccuracy,     0.8773678963110668));
+

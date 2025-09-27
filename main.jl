@@ -353,19 +353,24 @@ using Random
 HopfieldNet = Array{Float32,2}
 
 function trainHopfield(trainingSet::AbstractArray{<:Real,2})
-    #
-    # Codigo a desarrollar
-    #
+    S = trainingSet
+    S_transpose = transpose(trainingSet)
+    N = size(S,1)
+    W = (S_transpose * S) / N
+    for i in 1:min(size(W,1),size(W,2))
+        W[i,i] = 0
+    end
+    return Float32.(W)
 end;
+
 function trainHopfield(trainingSet::AbstractArray{<:Bool,2})
-    #
-    # Codigo a desarrollar
-    #
+    S = (2 .* trainingSet) .- 1
+    return trainHopfield(S)
 end;
 function trainHopfield(trainingSetNCHW::AbstractArray{<:Bool,4})
-    #
-    # Codigo a desarrollar
-    #
+    N, C, H, W = size(trainingSetNCHW)
+    reshaped = reshape(trainingSet, N, C*H*W)
+    return trainHopfield(reshaped)
 end;
 
 function stepHopfield(ann::HopfieldNet, S::AbstractArray{<:Real,1})
