@@ -282,11 +282,15 @@ function trainClassCascadeANN(maxNumNeurons::Int,
     trainingDataset = inputs, targets
 
     # Creación de RNA sin capas ocultas
-    ann = newClassCascadeNetwork(size(inputs, 2), size(targets, 2))
+    ann = newClassCascadeNetwork(size(inputs, 1), size(targets, 1))
 
     # Entrenamiento y guardado del vector de loss primera red
     global_losses = Vector{Float32}()
-    train_1 = trainClassANN!(ann,trainingDataset, false)
+    train_1 = trainClassANN!(ann,trainingDataset, false;
+                            maxEpochs=maxEpochs, minLoss=minLoss,
+                            learningRate=learningRate,
+                            minLossChange=minLossChange,
+                            lossChangeWindowSize=lossChangeWindowSize)
     append!(global_losses, Float32.(train_1))
 
     # Bucle para ir añadiendo neuronas y entrenando la red
@@ -295,7 +299,12 @@ function trainClassCascadeANN(maxNumNeurons::Int,
         hidden_layers = max(0, indexOutputLayer(ann) - 1)
         # Condición para congelar todas menos las dos últimas capas
         if hidden_layers > 1
-            train_freeze = trainClassANN!(ann,trainingDataset,true) 
+            train_freeze = trainClassANN!(ann,trainingDataset,true;
+                                        maxEpochs=maxEpochs,
+                                        minLoss=minLoss,
+                                        learningRate=learningRate,
+                                        minLossChange=minLossChange,
+                                        lossChangeWindowSize=lossChangeWindowSize) 
             # Condición para no añadir dos veces el último valor de los (anterior entreno, y primero del nuevo)
             if length(train_freeze) >= 2
                 append!(global_losses, Float32.(train_freeze[2:end]))
@@ -303,7 +312,12 @@ function trainClassCascadeANN(maxNumNeurons::Int,
         end
 
         # Entreno final de toda la RNA
-        train_full = trainClassANN!(ann,trainingDataset,false)
+        train_full = trainClassANN!(ann,trainingDataset,false;
+                                    maxEpochs=maxEpochs,
+                                    minLoss=minLoss,
+                                    learningRate=learningRate,
+                                    minLossChange=minLossChange,
+                                    lossChangeWindowSize=lossChangeWindowSize)
         if length(train_full) >= 2
             append!(global_losses, Float32.(train_full[2:end]))
         end
