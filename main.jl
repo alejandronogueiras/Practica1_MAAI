@@ -216,10 +216,10 @@ end
 function trainClassANN!(ann::Chain, trainingDataset::Tuple{AbstractArray{<:Real,2}, AbstractArray{Bool,2}}, trainOnly2LastLayers::Bool;
     maxEpochs::Int=1000, minLoss::Real=0.0, learningRate::Real=0.001, minLossChange::Real=1e-7, lossChangeWindowSize::Int=5)
     
-    X, y = trainingDataset
+    m,X, y = trainingDataset
 
     # loss function
-    loss(x, y) = Flux.Losses.logitcrossentropy(ann(x), y)
+    loss(m, x, y) = Flux.Losses.binarycrossentropy(m(x), y)
 
     # optimizer
     opt = Flux.setup(Adam(learningRate), ann)
@@ -233,18 +233,18 @@ function trainClassANN!(ann::Chain, trainingDataset::Tuple{AbstractArray{<:Real,
     trainingLoss = Float32[]
 
     # initial loss
-    push!(trainingLoss, Float32(loss(X, y)))
+    push!(trainingLoss, Float32(loss(m, X, y)))
 
     # training loop
     for epoch in 1:maxEpochs
         #train step 
         grads = Flux.gradient(ann) do m
-            loss(X, y)
+            loss(m, X, y)
         end
         Flux.update!(opt, ann, grads[1])
 
         # compute and save actual loss
-        current_loss = Float32(loss(X, y))
+        current_loss = Float32(loss(m, X, y))
         push!(trainingLoss, current_loss)
 
         # stop criteria
