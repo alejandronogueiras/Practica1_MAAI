@@ -408,9 +408,18 @@ function runHopfield(ann::HopfieldNet, datasetNCHW::AbstractArray{<:Real,4})
 end;
 
 function addNoise(datasetNCHW::AbstractArray{<:Bool,4}, ratioNoise::Real)
-    #
-    # Codigo a desarrollar
-    #
+    datasetcopy = copy(datasetNCHW)
+    num_pixels = length(datasetcopy)
+
+    # Número de píxeles a los que meterle ruido
+    num_noisy = Int(round(num_pixels * ratioNoise))
+
+    # Indicees aleatorios a los que se les aplicará el ruido
+    indices = shuffle(1:num_pixels)[1:num_noisy];
+    # invertir esos píxeles
+    datasetcopy[indices] .= .!datasetcopy[indices]
+    
+    return datasetcopy
 end;
 
 function cropImages(datasetNCHW::AbstractArray{<:Bool,4}, ratioCrop::Real)
