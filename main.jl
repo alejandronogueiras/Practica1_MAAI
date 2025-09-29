@@ -369,7 +369,7 @@ function trainHopfield(trainingSet::AbstractArray{<:Bool,2})
 end;
 function trainHopfield(trainingSetNCHW::AbstractArray{<:Bool,4})
     N, C, H, W = size(trainingSetNCHW)
-    reshaped = reshape(trainingSet, N, C*H*W)
+    reshaped = reshape(trainingSetNCHW, N, C*H*W)
     return trainHopfield(reshaped)
 end;
 
