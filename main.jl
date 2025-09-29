@@ -428,11 +428,11 @@ function cropImages(datasetNCHW::AbstractArray{<:Bool,4}, ratioCrop::Real)
     #
 end;
 
+# Generar imágenes aleatorias en formato NCHW con valores booleanos
 function randomImages(numImages::Int, resolution::Int)
-    #
-    # Codigo a desarrollar
-    #
-end;
+    rand(Bool, numImages, 1, resolution, resolution)
+end
+
 
 function averageMNISTImages(imageArray::AbstractArray{<:Real,4}, labelArray::AbstractArray{Int,1})
     #
@@ -440,11 +440,26 @@ function averageMNISTImages(imageArray::AbstractArray{<:Real,4}, labelArray::Abs
     #
 end;
 
-function classifyMNISTImages(imageArray::AbstractArray{<:Bool,4}, templateInputs::AbstractArray{<:Bool,4}, templateLabels::AbstractArray{Int,1})
-    #
-    # Codigo a desarrollar
-    #
-end;
+# Clasificar imágenes binarias NCHW comparándolas con plantillas y asignando su etiqueta o -1
+function classifyMNISTImages(imageArray::AbstractArray{<:Bool,4},
+                             templateInputs::AbstractArray{<:Bool,4},
+                             templateLabels::AbstractArray{Int,1})
+    N, _, H, W = size(imageArray)
+    T = size(templateInputs, 1)
+    temps5 = reshape(templateInputs, 1, 1, H, W, T)
+    imgs5  = reshape(imageArray,      N, 1, H, W, 1)
+    matches = all(imgs5 .== temps5; dims=(3,4))
+    M = reshape(matches, N, T)
+    out = fill(-1, N)
+    for n in 1:N
+        t = findfirst(@view M[n, :])
+        if t !== nothing
+            out[n] = templateLabels[t]
+        end
+    end
+    return out
+end
+
 
 function calculateMNISTAccuracies(datasetFolder::String, labels::AbstractArray{Int,1}, threshold::Real)
     #
