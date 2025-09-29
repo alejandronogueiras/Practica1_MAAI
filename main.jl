@@ -440,22 +440,22 @@ function averageMNISTImages(imageArray::AbstractArray{<:Real,4}, labelArray::Abs
     #
 end;
 
-# Clasificar imágenes binarias NCHW comparándolas con plantillas y asignando su etiqueta o -1
+# Clasificar imágenes binarias NCHW comparándolas con plantillas y asignando etiquetas
 function classifyMNISTImages(imageArray::AbstractArray{<:Bool,4},
                              templateInputs::AbstractArray{<:Bool,4},
                              templateLabels::AbstractArray{Int,1})
     N, _, H, W = size(imageArray)
     T = size(templateInputs, 1)
+
     temps5 = reshape(templateInputs, 1, 1, H, W, T)
     imgs5  = reshape(imageArray,      N, 1, H, W, 1)
-    matches = all(imgs5 .== temps5; dims=(3,4))
-    M = reshape(matches, N, T)
-    out = fill(-1, N)
+    similitud = sum(imgs5 .== temps5; dims=(3,4))
+    S = reshape(similitud, N, T)
+
+    out = Vector{Int}(undef, N)
     for n in 1:N
-        t = findfirst(@view M[n, :])
-        if t !== nothing
-            out[n] = templateLabels[t]
-        end
+        _, t = findmax(@view S[n, :])
+        out[n] = templateLabels[t]
     end
     return out
 end
