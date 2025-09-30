@@ -437,9 +437,20 @@ function addNoise(datasetNCHW::AbstractArray{<:Bool,4}, ratioNoise::Real)
 end;
 
 function cropImages(datasetNCHW::AbstractArray{<:Bool,4}, ratioCrop::Real)
-    #
-    # Codigo a desarrollar
-    #
+    
+    # copy the dataset
+    images = copy(datasetNCHW)
+
+    # get dimensions
+    N, C, H, W = size(images)
+
+    # calculate first column to crop
+    column = floor(Int, (1 - ratioCrop) * W) + 1
+
+    # set to false the cropped part
+    images[:,:,:,column:end] .= false
+
+    return images
 end;
 
 # Generar imágenes aleatorias en formato NCHW con valores booleanos
