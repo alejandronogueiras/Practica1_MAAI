@@ -233,6 +233,11 @@ function trainClassANN!(ann::Chain, trainingDataset::Tuple{AbstractArray{<:Real,
 
     # training loop
     for epoch in 1:maxEpochs
+        # save initial loss
+        if epoch == 1
+            push!(trainingLoss, initial_loss)
+        end
+
         #train step 
         grads = Flux.gradient(ann) do m
             loss(m, X, y)
@@ -241,11 +246,7 @@ function trainClassANN!(ann::Chain, trainingDataset::Tuple{AbstractArray{<:Real,
 
         # compute and save actual loss
         current_loss = Float32(loss(ann, X, y))
-        if epoch == 1
-            trainingLoss[end] = current_loss
-        else
-            push!(trainingLoss, current_loss)
-        end
+        push!(trainingLoss, current_loss)
 
         # stop criteria
         if current_loss <= minLoss
@@ -376,26 +377,26 @@ end;
 function stepHopfield(ann::HopfieldNet, S::AbstractArray{<:Real,1})
     
     # convert to float32
-    S = Float32.(S)
+    S32 = Float32.(S)
 
     # multiply the weights matrix by the input vector
-    new_ann = ann * S
+    new_ann = ann * S32
 
     # apply the sign function to each element
     umbral = sign.(new_ann)
-    umbral[umbral .== 0] .= 1 # if result = 0, set it to 1
+    umbral[umbral .== 0] .= Float32(1) # if result = 0, set it to 1
     return umbral
 end;
 function stepHopfield(ann::HopfieldNet, S::AbstractArray{<:Bool,1})
     
     # convert to -1, 1
-    S = (2 .*S) .- 1
+    S_bin = (2 .*S) .- 1
 
     # call the real stepHopfield function
-    S = stepHopfield(ann, Float32.(S))
+    S_real = stepHopfield(ann, Float32.(S_bin))
 
     # convert back to Bool
-    return S .>= 0
+    return S_real .>= 0
 end;
 
 
