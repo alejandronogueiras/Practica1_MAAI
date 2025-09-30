@@ -374,14 +374,28 @@ function trainHopfield(trainingSetNCHW::AbstractArray{<:Bool,4})
 end;
 
 function stepHopfield(ann::HopfieldNet, S::AbstractArray{<:Real,1})
-    #
-    # Codigo a desarrollar
-    #
+    
+    # convert to float32
+    S = Float32.(S)
+
+    # multiply the weights matrix by the input vector
+    new_ann = ann * S
+
+    # apply the sign function to each element
+    umbral = sign.(new_ann)
+    umbral[umbral .== 0] .= 1 # if result = 0, set it to 1
+    return umbral
 end;
 function stepHopfield(ann::HopfieldNet, S::AbstractArray{<:Bool,1})
-    #
-    # Codigo a desarrollar
-    #
+    
+    # convert to -1, 1
+    S = (2 .*S) .- 1
+
+    # call the real stepHopfield function
+    S = stepHopfield(ann, Float32.(S))
+
+    # convert back to Bool
+    return S .>= 0
 end;
 
 
