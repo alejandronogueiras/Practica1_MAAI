@@ -460,10 +460,23 @@ end
 
 
 function averageMNISTImages(imageArray::AbstractArray{<:Real,4}, labelArray::AbstractArray{Int,1})
-    #
-    # Codigo a desarrollar
-    #
+    labels = unique(labelArray)
+    nLabels = length(labels)
+    C, H, W = size(imageArray, 2), size(imageArray, 3), size(imageArray, 4)
+
+    templateImages = zeros(Float32, nLabels, C, H, W)
+    outLabels = zeros(Int, nLabels)
+
+    for idx in 1:nLabels
+        digit = labels[idx]
+        avgImage = dropdims(mean(imageArray[labelArray .== digit, 1, :, :], dims=1), dims=1)
+        templateImages[idx, 1, :, :] .= avgImage
+        outLabels[idx] = digit
+    end
+
+    return (templateImages, outLabels)
 end;
+
 
 # Clasificar imágenes binarias NCHW comparándolas con plantillas y asignando etiquetas
 function classifyMNISTImages(imageArray::AbstractArray{<:Bool,4},
@@ -487,7 +500,22 @@ end
 
 
 function calculateMNISTAccuracies(datasetFolder::String, labels::AbstractArray{Int,1}, threshold::Real)
-    #
-    # Codigo a desarrollar
-    #
+    trainImgs, trainLabels, testImgs, testLabels = loadMNISTDataset(datasetFolder; labels=labels, datasetType=Float32)
+    protoImgs, protoLabels = averageMNISTImages(trainImgs, trainLabels)
+
+    trainBin = trainImgs .>= threshold
+    testBin = testImgs .>= threshold
+    protoBin = protoImgs .>= threshold
+
+    hopfieldNet = trainHopfield(protoBin)
+    trainRestored = runHopfield(hopfieldNet, trainBin)
+    testRestored = runHopfield(hopfieldNet, testBin)
+    
+    trainPred = classifyMNISTImages(trainRestored, protoBin, protoLabels)
+    testPred = classifyMNISTImages(testRestored, protoBin, protoLabels)
+
+    accTrain = mean(trainPred .== trainLabels)
+    accTest = mean(testPred .== testLabels)
+
+    return (accTrain, accTest)
 end;
