@@ -478,25 +478,35 @@ function averageMNISTImages(imageArray::AbstractArray{<:Real,4}, labelArray::Abs
 end;
 
 
-# Clasificar imágenes binarias NCHW comparándolas con plantillas y asignando etiquetas
 function classifyMNISTImages(imageArray::AbstractArray{<:Bool,4},
                              templateInputs::AbstractArray{<:Bool,4},
                              templateLabels::AbstractArray{Int,1})
     N, _, H, W = size(imageArray)
     T = size(templateInputs, 1)
+    @assert T == length(templateLabels)
 
-    temps5 = reshape(templateInputs, 1, 1, H, W, T)
-    imgs5  = reshape(imageArray,      N, 1, H, W, 1)
-    similitud = sum(imgs5 .== temps5; dims=(3,4))
-    S = reshape(similitud, N, T)
+    imgs_flat  = reshape(imageArray,     N, H*W)
+    temps_flat = reshape(templateInputs, T, H*W)
 
     out = Vector{Int}(undef, N)
     for n in 1:N
-        _, t = findmax(@view S[n, :])
-        out[n] = templateLabels[t]
+        x = @view imgs_flat[n, :]
+
+        t_exact = findfirst(t -> all(x .== @view temps_flat[t, :]), 1:T)
+        if t_exact !== nothing
+            out[n] = templateLabels[t_exact]
+        else
+            sims = vec(sum(x .== temps_flat; dims=2))  
+            t_best = argmax(sims)                     
+            out[n] = templateLabels[t_best]
+        end
     end
     return out
 end
+
+
+
+
 
 
 function calculateMNISTAccuracies(datasetFolder::String, labels::AbstractArray{Int,1}, threshold::Real)
