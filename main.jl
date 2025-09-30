@@ -209,10 +209,6 @@ function addClassCascadeNeuron(previousANN::Chain; transferFunction::Function=σ
     return ann
 end
 
-
-
-
-
 function trainClassANN!(ann::Chain, trainingDataset::Tuple{AbstractArray{<:Real,2}, AbstractArray{Bool,2}}, trainOnly2LastLayers::Bool;
     maxEpochs::Int=1000, minLoss::Real=0.0, learningRate::Real=0.001, minLossChange::Real=1e-7, lossChangeWindowSize::Int=5)
     
@@ -245,7 +241,11 @@ function trainClassANN!(ann::Chain, trainingDataset::Tuple{AbstractArray{<:Real,
 
         # compute and save actual loss
         current_loss = Float32(loss(ann, X, y))
-        push!(trainingLoss, current_loss)
+        if epoch == 1
+            trainingLoss[end] = current_loss
+        else
+            push!(trainingLoss, current_loss)
+        end
 
         # stop criteria
         if current_loss <= minLoss
