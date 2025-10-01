@@ -259,7 +259,7 @@ function trainClassANN!(ann::Chain, trainingDataset::Tuple{AbstractArray{<:Real,
         end
     end
     return trainingLoss
-end;
+end;    
 
 function trainClassCascadeANN(maxNumNeurons::Int,
     trainingDataset::Tuple{AbstractArray{<:Real,2}, AbstractArray{Bool,2}};
@@ -379,17 +379,15 @@ function stepHopfield(ann::HopfieldNet, S::AbstractArray{<:Real,1})
     new_ann = ann * S32
 
     # apply the sign function to each element
-    umbral = sign.(new_ann)
-    umbral[umbral .== 0] .= Float32(1) # if result = 0, set it to 1
-    return umbral
+    return Float32.(sign.(new_ann) .> 0)
 end;
 function stepHopfield(ann::HopfieldNet, S::AbstractArray{<:Bool,1})
     
     # convert to -1, 1
-    S_bin = (2 .*S) .- 1
+    S_bin = (2 .* S) .- 1
 
     # call the real stepHopfield function
-    S_real = stepHopfield(ann, Float32.(S_bin))
+    S_real = ann * Float32.(S_bin)
 
     # convert back to Bool
     return S_real .>= 0
