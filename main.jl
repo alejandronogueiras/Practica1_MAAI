@@ -184,7 +184,6 @@ function newClassCascadeNetwork(numInputs::Int, numOutputs::Int)
 end
 
 
-
 function addClassCascadeNeuron(previousANN::Chain; transferFunction::Function=σ)
     OutLayer = previousANN[indexOutputLayer(previousANN)]
     PrevLayers = previousANN[1:(indexOutputLayer(previousANN)-1)]
@@ -228,15 +227,12 @@ function trainClassANN!(ann::Chain, trainingDataset::Tuple{AbstractArray{<:Real,
     # loss vector
     trainingLoss = Float32[]
 
-    # initial loss
-    push!(trainingLoss, Float32(loss(ann, X, y)))
+    #inital loss
+    initial_loss = Float32(loss(ann, X, y))
+    push!(trainingLoss, initial_loss)
 
     # training loop
     for epoch in 1:maxEpochs
-        # save initial loss
-        if epoch == 1
-            push!(trainingLoss, initial_loss)
-        end
 
         #train step 
         grads = Flux.gradient(ann) do m
