@@ -376,15 +376,15 @@ function stepHopfield(ann::HopfieldNet, S::AbstractArray{<:Real,1})
     new_ann = ann * S32
 
     # apply the sign function to each element
-    return Float32.(sign.(new_ann) .> 0)
+    return sign.(new_ann)
 end;
 function stepHopfield(ann::HopfieldNet, S::AbstractArray{<:Bool,1})
     
-    # convert to -1, 1
-    S_bin = (2 .* S) .- 1
+    # convert to -1, 1  
+    S_bin = 2 .* Float32.(S) .- 1
 
     # call the real stepHopfield function
-    S_real = ann * Float32.(S_bin)
+    S_real = stepHopfield(ann, S_bin)
 
     # convert back to Bool
     return S_real .>= 0
