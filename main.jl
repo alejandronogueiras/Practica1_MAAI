@@ -211,37 +211,35 @@ end
 function trainClassANN!(ann::Chain, trainingDataset::Tuple{AbstractArray{<:Real,2}, AbstractArray{Bool,2}}, trainOnly2LastLayers::Bool;
     maxEpochs::Int=1000, minLoss::Real=0.0, learningRate::Real=0.001, minLossChange::Real=1e-7, lossChangeWindowSize::Int=5)
     
-    X, y = trainingDataset
+    X, Y = trainingDataset
+    X = Float32.(X)
+    Y = Float32.(Y)
 
     # loss function
-    loss(m, x, y) = Flux.Losses.binarycrossentropy(m(x), y)
+    loss(m, x, y) = (size(Y, 1) == 1 ?
+        Flux.Losses.binarycrossentropy(m(x), y) :
+        Flux.Losses.crossentropy(m(x), y))
+
+    #inital loss
+    initial_loss = Float32(loss(ann, X , Y))
+    trainingLoss = Float32[initial_loss]
 
     # optimizer
     opt = Flux.setup(Adam(learningRate), ann)
 
     # freeze layers if only the last two layers are training
-    if trainOnly2LastLayers
+    if trainOnly2LastLayers && length(ann) > 2
         Flux.freeze!(opt.layers[1:(indexOutputLayer(ann)-2)])
     end
 
-    # loss vector
-    trainingLoss = Float32[]
-
-    #inital loss
-    initial_loss = Float32(loss(ann, X, y))
-    push!(trainingLoss, initial_loss)
-
     # training loop
-    for epoch in 1:maxEpochs
+    for _ in 1:maxEpochs
 
         #train step 
-        grads = Flux.gradient(ann) do m
-            loss(m, X, y)
-        end
-        Flux.update!(opt, ann, grads[1])
+        Flux.train!(loss, ann, [(X,Y)], opt)
 
         # compute and save actual loss
-        current_loss = Float32(loss(ann, X, y))
+        current_loss = Float32(loss(ann, X , Y))
         push!(trainingLoss, current_loss)
 
         # stop criteria
@@ -249,11 +247,10 @@ function trainClassANN!(ann::Chain, trainingDataset::Tuple{AbstractArray{<:Real,
             break
         end
 
-        if length(trainingLoss) > lossChangeWindowSize
+        if length(trainingLoss) >= lossChangeWindowSize
             lossWindow = trainingLoss[end-lossChangeWindowSize+1:end]
             minLossVal, maxLossVal = extrema(lossWindow)
-            ratio = (maxLossVal - minLossVal) / minLossVal
-            if ratio < minLossChange
+            if minLossVal > 0 && (maxLossVal - minLossVal) / minLossVal <= minLossChange
                 break
             end
         end
