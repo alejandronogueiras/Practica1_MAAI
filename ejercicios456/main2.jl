@@ -20,20 +20,25 @@ Batch = Tuple{AbstractArray{<:Real,2}, AbstractArray{<:Any,1}}
 
 
 function batchInputs(batch::Batch)
-    batch[1]
-end;
+    inputs, _ = batch
+    return inputs
+end
 
 function batchTargets(batch::Batch)
-    batch[2]
-end;
+    _, targets = batch
+    return targets
+end
 
 function batchLength(batch::Batch)
-    size(batch[1], 1)
-end;
+    inputs, _ = batch
+    return size(inputs, 1)
+end
 
 function selectInstances(batch::Batch, indices::Any)
-    (batch[1][indices, :], batch[2][indices])
-end;
+    inputs, targets = batch
+    return (inputs[indices, :], targets[indices])
+end
+
 
 function joinBatches(batch1::Batch, batch2::Batch)
     #
