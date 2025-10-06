@@ -18,17 +18,15 @@ using StatsBase
 Batch = Tuple{AbstractArray{<:Real,2}, AbstractArray{<:Any,1}}
 
 
-# Devuelve la matriz de entradas del batch
+
 function batchInputs(batch::Batch)
     batch[1]
 end;
 
-# Devuelve el vector de etiquetas del batch
 function batchTargets(batch::Batch)
     batch[2]
 end;
 
-# Devuelve el número de instancias (filas) del batch
 function batchLength(batch::Batch)
     size(batch[1], 1)
 end;
