@@ -57,35 +57,36 @@ function trainSVM(dataset::Batch, kernel::String, C::Real;
     degree::Real=1, gamma::Real=2, coef0::Real=0.,
     supportVectors::Batch=( Array{eltype(dataset[1]),2}(undef,0,size(dataset[1],2)) , Array{eltype(dataset[2]),1}(undef,0) ) )
 
-    trainingData = joinBatches(supportVectors, dataset)
+    mergedData = joinBatches(supportVectors, dataset)
     
     model = SVMClassifier(
-        kernel = kernel == "linear" ? LIBSVM.Kernel.Linear :
+        kernel = kernel == "linear"  ? LIBSVM.Kernel.Linear :
                  kernel == "rbf"     ? LIBSVM.Kernel.RadialBasis :
                  kernel == "poly"    ? LIBSVM.Kernel.Polynomial :
                  kernel == "sigmoid" ? LIBSVM.Kernel.Sigmoid : nothing,
-        cost = Float64(C),
-        gamma = Float64(gamma),
+        cost   = Float64(C),
+        gamma  = Float64(gamma),
         degree = Int32(degree),
-        coef0 = Float64(coef0)
+        coef0  = Float64(coef0)
     )
 
     mach = machine(model,
-                   MLJ.table(batchInputs(trainingData)),
-                   categorical(batchTargets(trainingData)))
+                         MLJ.table(batchInputs(mergedData)),
+                         categorical(batchTargets(mergedData)))
     fit!(mach)
-    indicesNewSupportVectors = sort(mach.fitresult[1].SVs.indices)
 
-    N = batchLength(supportVectors)
-    indicesOldSupports = indicesNewSupportVectors[indicesNewSupportVectors .<= N]
-    indicesNewSupports = indicesNewSupportVectors[indicesNewSupportVectors .> N] .- N
+    allSupportIdx = sort(mach.fitresult[1].SVs.indices)
 
-    oldSupportBatch = selectInstances(supportVectors, indicesOldSupports)
-    newSupportBatch = selectInstances(dataset, indicesNewSupports)
-    newSupportVectors = joinBatches(oldSupportBatch, newSupportBatch)
+    nOldSupports = batchLength(supportVectors)
+    oldSupportIdx = allSupportIdx[allSupportIdx .<= nOldSupports]
+    newSupportIdx = allSupportIdx[allSupportIdx .> nOldSupports] .- nOldSupports
 
-    return (mach, newSupportVectors, (indicesOldSupports, indicesNewSupports))
+    prevSupportBatch = selectInstances(supportVectors, oldSupportIdx)
+    currSupportBatch = selectInstances(dataset, newSupportIdx)
 
+    updatedSupportVectors = joinBatches(prevSupportBatch, currSupportBatch)
+
+    return (mach, updatedSupportVectors, (oldSupportIdx, newSupportIdx))
 end
 
 
@@ -93,19 +94,19 @@ end
 function trainSVM(batches::AbstractArray{<:Batch,1}, kernel::String, C::Real;
     degree::Real=1, gamma::Real=2, coef0::Real=0.)
     
-    supportVectors = (Array{eltype(batches[1][1]),2}(undef,0,size(batches[1][1],2)),
+    currentSupportVectors = (Array{eltype(batches[1][1]),2}(undef,0,size(batches[1][1],2)),
                       Array{eltype(batches[1][2]),1}(undef,0))
-    mach = nothing 
-    for batch in batches
-        (mach, newSupportVectors, _) = trainSVM(batch, kernel, C;
-                                                degree=degree, gamma=gamma, coef0=coef0,
-                                                supportVectors=supportVectors)
-        supportVectors = newSupportVectors
+    finalModel = nothing
+
+    for currentBatch in batches
+        (finalModel, updatedSupportVectors, _) = trainSVM(currentBatch, kernel, C;
+                                                          degree=degree, gamma=gamma, coef0=coef0,
+                                                          supportVectors=currentSupportVectors)
+        currentSupportVectors = updatedSupportVectors
     end
 
-    return mach
-end;
-
+    return finalModel
+end
 
 
 
