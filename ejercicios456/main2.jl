@@ -200,21 +200,30 @@ function nearestElements(dataset::Batch, instance::AbstractArray{<:Real,1}, k::I
 end;
 
 function predictKNN(dataset::Batch, instance::AbstractArray{<:Real,1}, k::Int)
-    #
-    # Codigo a desarrollar
-    #
+    
+    neighbors = nearestElements(dataset, instance, k)
+    labels = batchTargets(neighbors)
+    pred = mode(labels)
+    return pred
+
 end;
 
 function predictKNN(dataset::Batch, instances::AbstractArray{<:Real,2}, k::Int)
-    #
-    # Codigo a desarrollar
-    #
+    [predictKNN(dataset, instance, k) for instance in eachrow(instances)]
 end;
 
+
 function streamLearning_KNN(datasetFolder::String, windowSize::Int, batchSize::Int, k::Int)
-    #
-    # Codigo a desarrollar
-    #
+    
+    memory, batches = initializeStreamLearningData(datasetFolder, windowSize, batchSize)
+    acc = Vector{Float64}(undef, length(batches))
+
+    for (i,b) in enumerate(batches)
+        X, y = batchInputs(b), batchTargets(b)
+        acc[i] = mean(predictKNN(memory, X, k) .== y)
+        addBatch!(memory, b)
+    end
+    return acc 
 end;
 
 
