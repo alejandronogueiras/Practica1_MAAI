@@ -8,7 +8,7 @@
 using MLJ, LIBSVM, MLJLIBSVMInterface
 SVMClassifier = MLJ.@load SVC pkg=LIBSVM verbosity=0
 import Main.predict
-predict(model, inputs::AbstractArray) = MLJ.predict(model, MLJ.table(inputs));
+predict(model, inputs::AbstractArray) = (outputs = MLJ.predict(model, MLJ.table(inputs)); return levels(outputs)[int(outputs)]; )
 
 
 
@@ -128,19 +128,64 @@ function addBatch!(memory::Batch, newBatch::Batch)
     #
 end;
 
-function streamLearning_SVM(datasetFolder::String, windowSize::Int, batchSize::Int, kernel::String, C::Real;
-    degree::Real=1, gamma::Real=2, coef0::Real=0.)
-    #
-    # Codigo a desarrollar
-    #
-end;
+function streamLearning_SVM(folder::String, window::Int, bsize::Int,
+                            kernel::String, C::Real; degree::Real=1, gamma::Real=2, coef0::Real=0.)
+    memory, batches = initializeStreamLearningData(folder, window, bsize)
+    model, _, _ = trainSVM(memory, kernel, C; degree=degree, gamma=gamma, coef0=coef0)
 
-function streamLearning_ISVM(datasetFolder::String, windowSize::Int, batchSize::Int, kernel::String, C::Real;
-    degree::Real=1, gamma::Real=2, coef0::Real=0.)
-    #
-    # Codigo a desarrollar
-    #
-end;
+    acc = Vector{Float64}(undef, length(batches))
+    for (i, b) in enumerate(batches)
+        X, y = batchInputs(b), batchTargets(b)
+        ŷ = predict(model, X)
+        acc[i] = mean(ŷ .== y)
+
+        addBatch!(memory, b)
+        model, _, _ = trainSVM(memory, kernel, C; degree=degree, gamma=gamma, coef0=coef0)
+    end
+    acc
+end
+
+
+function streamLearning_ISVM(folder::String, window::Int, bsize::Int,
+                             kernel::String, C::Real; degree::Real=1, gamma::Real=2, coef0::Real=0.)
+    firstBatch, batches = initializeStreamLearningData(folder, bsize, bsize)
+    model, SVs, svIdxs = trainSVM(firstBatch, kernel, C; degree=degree, gamma=gamma, coef0=coef0)
+
+    N0 = batchLength(firstBatch)
+    ages_full_first = collect(N0:-1:1)
+    sv_ages = (isempty(SVs[1]) ? Int[] : ages_full_first[svIdxs[2]])
+
+    acc = Vector{Float64}(undef, length(batches))
+    for (i, b) in enumerate(batches)
+        X, y = batchInputs(b), batchTargets(b)
+        acc[i] = mean(predict(model, X) .== y)
+
+        Ni = batchLength(b)
+        sv_ages .+= Ni
+
+        if !isempty(SVs[1])
+            keep = sv_ages .<= window
+            keep_inds = findall(keep)
+            SVs     = selectInstances(SVs, keep_inds)
+            sv_ages = sv_ages[keep_inds]
+        end
+
+        model, newSVs, newIdxs = trainSVM(b, kernel, C;
+                                          degree=degree, gamma=gamma, coef0=coef0,
+                                          supportVectors=SVs)
+
+        kept_old   = selectInstances(SVs, newIdxs[1])
+        kept_batch = selectInstances(b,   newIdxs[2])
+        SVs = joinBatches(kept_old, kept_batch)
+
+        old_ages  = sv_ages[newIdxs[1]]
+        ages_now  = collect(Ni:-1:1)
+        new_ages  = ages_now[newIdxs[2]]
+        sv_ages   = vcat(old_ages, new_ages)
+    end
+    acc
+end
+
 
 function euclideanDistances(dataset::Batch, instance::AbstractArray{<:Real,1})
     #
