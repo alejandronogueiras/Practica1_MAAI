@@ -73,7 +73,7 @@ function trainSVM(dataset::Batch, kernel::String, C::Real;
     mach = machine(model,
                          MLJ.table(batchInputs(mergedData)),
                          categorical(batchTargets(mergedData)))
-    fit!(mach)
+    MLJ.fit!(mach)
 
     allSupportIdx = sort(mach.fitresult[1].SVs.indices)
 
