@@ -1,7 +1,6 @@
 # ----------------------------------------------------------------------------------------------
 # ------------------------------------- Ejercicio 4 --------------------------------------------
 # ----------------------------------------------------------------------------------------------
-include("../main.jl");
 # using ScikitLearn: @sk_import, fit!, predict
 # @sk_import svm: SVC
 
@@ -11,7 +10,6 @@ import Main.predict
 predict(model, inputs::AbstractArray) = (outputs = MLJ.predict(model, MLJ.table(inputs)); return levels(outputs)[int(outputs)]; )
 
 
-using Random
 using Base.Iterators
 using StatsBase
 
@@ -48,18 +46,11 @@ end;
 
 
 function divideBatches(dataset::Batch, batchSize::Int; shuffleRows::Bool=false)
-    inputs = batchInputs(dataset)
-    targets = batchTargets(dataset)
-    num_instancias = batchLength(dataset)
-    indices = 1:num_instancias
-    if shuffleRows 
-        indices = Random.shuffle(indices)
-    end;
-
-    vector_batches = [ selectInstances(dataset, idx) for idx in Base.Iterators.partition(collect(indices), batchSize) ]
-
-
-    return vector_batches
+    numInstancias = batchLength(dataset)
+    indices = shuffleRows ? Random.shuffle(1:numInstancias) : collect(1:numInstancias)
+    
+    partitions = collect(Base.Iterators.partition(indices, batchSize))
+    return [selectInstances(dataset, p) for p in partitions]
 end;
 
 function trainSVM(dataset::Batch, kernel::String, C::Real;
@@ -126,30 +117,24 @@ end
 
 
 function initializeStreamLearningData(datasetFolder::String, windowSize::Int, batchSize::Int)
-
     dataset = loadStreamLearningDataset(datasetFolder)
-
-    memoria = selectInstances(dataset, 1:windowSize)
-
-    resto = selectInstances(dataset, windowSize+1:batchLength(dataset))
-
-    flujo = divideBatches(resto, batchSize)
-
-    return (memoria, flujo)
+    memory = selectInstances(dataset, 1:windowSize)
+    num_instances = batchLength(dataset)
+    streamData = selectInstances(dataset, windowSize + 1:num_instances)
+    streamBatches = divideBatches(streamData, batchSize)
+    return(memory, streamBatches)
 end;
 
 function addBatch!(memory::Batch, newBatch::Batch)
     mem_inputs, mem_targets = memory
     new_inputs, new_targets = newBatch
 
-    n_new = size(new_inputs, 1)
-    n_mem = size(mem_inputs, 1)
+    n_mem = batchLength(memory)
+    n_new= batchLength(newBatch)
 
-    # 1️⃣ Desplazar los datos de la memoria hacia delante, descartando los más antiguos
     mem_inputs[1:n_mem - n_new, :] .= mem_inputs[n_new+1:end, :]
     mem_targets[1:n_mem - n_new]   .= mem_targets[n_new+1:end]
 
-    # 2️⃣ Copiar los nuevos datos al final de la memoria
     mem_inputs[n_mem - n_new + 1:end, :] .= new_inputs
     mem_targets[n_mem - n_new + 1:end]   .= new_targets
 

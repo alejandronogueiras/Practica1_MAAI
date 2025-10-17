@@ -1,7 +1,5 @@
-
-
 # Archivo de pruebas para realizar autoevaluación de algunas funciones de los ejercicios
-
+include("../main.jl");
 # Importamos el archivo con las soluciones a los ejercicios
 include("main2.jl");
 #   Cambiar "soluciones.jl" por el nombre del archivo que contenga las funciones desarrolladas
@@ -19,7 +17,7 @@ Pkg.status("MLJ")
 
 
 # Para la correcta ejecución de este archivo, los datasets estarán en la siguiente carpeta:
-datasetFolder = "../datasets";
+datasetFolder = "datasets";
 # Cambiadla por la carpeta donde tengáis los datasets
 
 @assert(isdir(datasetFolder))
@@ -35,6 +33,7 @@ inputs, targets = dataset
 
 
 using Random:seed!
+
 
 # Establecemos la semilla para que los resultados sean siempre los mismos
 # Comprobamos que la generación de números aleatorios es la esperada:
