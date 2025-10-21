@@ -2,6 +2,7 @@
 include("../main.jl");
 # Importamos el archivo con las soluciones a los ejercicios
 include("main2.jl");
+include("../main.jl")
 #   Cambiar "soluciones.jl" por el nombre del archivo que contenga las funciones desarrolladas
 
 # Fichero de pruebas realizado con la versión 1.11.3 de Julia
