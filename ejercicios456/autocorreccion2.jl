@@ -4,6 +4,7 @@
 
 # Importamos el archivo con las soluciones a los ejercicios
 include("main2.jl");
+include("../main.jl")
 #   Cambiar "soluciones.jl" por el nombre del archivo que contenga las funciones desarrolladas
 
 # Fichero de pruebas realizado con la versión 1.11.3 de Julia
@@ -19,7 +20,7 @@ Pkg.status("MLJ")
 
 
 # Para la correcta ejecución de este archivo, los datasets estarán en la siguiente carpeta:
-datasetFolder = "../datasets";
+datasetFolder = "datasets";
 # Cambiadla por la carpeta donde tengáis los datasets
 
 @assert(isdir(datasetFolder))

@@ -41,9 +41,16 @@ end
 
 
 function joinBatches(batch1::Batch, batch2::Batch)
-    #
-    # Codigo a desarrollar
-    #
+    #extraer inputs y targets
+    inputs1, targets1 = batch1
+    inputs2, targets2 = batch2
+    
+    #concatear entradas y salidas
+    joinedInputs = vcat(inputs1, inputs2)
+    joinedTargets = vcat(targets1, targets2)
+
+    #devolver batch unido
+    return (joinedInputs, joinedTargets)
 end;
 
 
