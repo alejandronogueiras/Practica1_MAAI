@@ -129,7 +129,7 @@ function initializeStreamLearningData(datasetFolder::String, windowSize::Int, ba
     num_instances = batchLength(dataset)
     streamData = selectInstances(dataset, windowSize + 1:num_instances)
     streamBatches = divideBatches(streamData, batchSize)
-    return(memory, streamBatches)
+    return (memory, streamBatches)
 end;
 
 function addBatch!(memory::Batch, newBatch::Batch)
@@ -206,17 +206,21 @@ function streamLearning_ISVM(folder::String, window::Int, bsize::Int,
     acc
 end
 
-
 function euclideanDistances(dataset::Batch, instance::AbstractArray{<:Real,1})
-    #
-    # Codigo a desarrollar
-    #
+    X = batchInputs(dataset)
+    # calcular distancias euclideas
+    distances = sqrt.(sum((X .- instance').^2, dims=2))
+    # devolver vector de distancias
+    return vec(distances)
 end;
 
 function nearestElements(dataset::Batch, instance::AbstractArray{<:Real,1}, k::Int)
-    #
-    # Codigo a desarrollar
-    #
+    # calcular distancias
+    distances = euclideanDistances(dataset, instance)
+    # indices de los k vecinos mas cercanos
+    nearest_index = partialsortperm(distances, 1:k)
+
+    return selectInstances(dataset, nearest_index)
 end;
 
 function predictKNN(dataset::Batch, instance::AbstractArray{<:Real,1}, k::Int)
