@@ -259,13 +259,25 @@ end;
 
 
 function predictKNN_SVM(dataset::Batch, instance::AbstractArray{<:Real,1}, k::Int, C::Real)
-    #
-    # Codigo a desarrollar
-    #
+    local_batch = nearestElements(dataset, instance, k)
+    labels = batchTargets(local_batch)
+    u = unique(labels)
+    if length(u) == 1
+        return u[1]
+    end
+    model = SVMClassifier(kernel = LIBSVM.Kernel.Linear, cost = Float64(C))
+    mach = machine(
+        model, 
+        MLJ.table(batchInputs(local_batch)),
+        categorical(batchTargets(local_batch))
+    )
+    MLJ.fit!(mach)
+    x_reshaped = reshape(instance, 1, :)
+    y_predict = predict(mach, x_reshaped)
+    return y_predict[1]
 end;
 
+
 function predictKNN_SVM(dataset::Batch, instances::AbstractArray{<:Real,2}, k::Int, C::Real)
-    #
-    # Codigo a desarrollar
-    #
+    [predictKNN_SVM(dataset, instance, k, C) for instance in eachrow(instances)]
 end;
